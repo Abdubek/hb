@@ -244,6 +244,8 @@ def _check_tree(tree,filename,functions):
         while leaf.startswith(('[list]','[dict]','[iter]','[]')):
             leaf=leaf[2:] if leaf.startswith('[]') else leaf[6:]
         return prefix+('#python' if leaf=='#python' else element)
+    def empty_dict_tree(node):
+        return isinstance(node,ast.Dict) and all(empty_dict_tree(value) for value in node.values)
     def resolve(node):
         if isinstance(node,ast.NamedExpr):return resolve(node.value)
         if isinstance(node,ast.Name):
@@ -262,7 +264,10 @@ def _check_tree(tree,filename,functions):
         if isinstance(node,ast.Tuple):return {f'@tuple:{len(node.elts)}:{i}:'+p for i,e in enumerate(node.elts) for p in resolve(e)}
         if isinstance(node,ast.List):return {container_path('[list]',p) for e in node.elts for p in resolve(e)} or {'[list]#python'}
         if isinstance(node,ast.Set):return {'[]'+p for e in node.elts for p in resolve(e)}
-        if isinstance(node,ast.Dict):return {container_path('[dict]',p) for e in node.values if e for p in resolve(e)} or {'[dict]#python'}
+        if isinstance(node,ast.Dict):
+            # Keep nested empty-cache initializers visible to dict mutators.
+            # Other opaque Python data/helper results retain the bounded leaf.
+            return {('[dict]'+p if empty_dict_tree(e) else container_path('[dict]',p)) for e in node.values if e for p in resolve(e)} or {'[dict]#python'}
         if isinstance(node,ast.IfExp):return resolve(node.body)|resolve(node.orelse)
         if isinstance(node,ast.BoolOp):return {p for value in node.values for p in resolve(value)}
         if isinstance(node,ast.BinOp):
@@ -288,7 +293,7 @@ def _check_tree(tree,filename,functions):
                 kind=next((kw.value for kw in node.keywords if kw.arg=='type'),node.args[1] if len(node.args)>1 else None)
                 if isinstance(kind,ast.Constant) and kind.value in ('WEIGHTED_NORMAL','SOLIDIFY','WELD','BOOLEAN','DISPLACE'):return {'bpy.types.'+{'WEIGHTED_NORMAL':'WeightedNormalModifier','SOLIDIFY':'SolidifyModifier','WELD':'WeldModifier','BOOLEAN':'BooleanModifier','DISPLACE':'DisplaceModifier'}[kind.value]}
             values={r for p in paths if (r:=result(p))}
-            if len(node.args)>1 and any(p.startswith(('@dictmethod:get:','@dictmethod:pop:')) for p in paths):
+            if len(node.args)>1 and any(p.startswith(('@dictmethod:get:','@dictmethod:pop:','@dictmethod:setdefault:')) for p in paths):
                 values.update(resolve(node.args[1]))
             if 'bmesh.types.BMEdge.calc_face_angle' in paths and node.args:values.update(resolve(node.args[0]))
             if 'mathutils.Vector.angle' in paths and len(node.args)>1:values.update(resolve(node.args[1]))
@@ -352,26 +357,29 @@ def _check_tree(tree,filename,functions):
             elif isinstance(node,(ast.For,ast.comprehension)):bind(node.target,{item(p) for p in resolve(node.iter)})
             elif isinstance(node,ast.Call) and isinstance(node.func,ast.Name) and node.func.id in functions:
                 for arg,value in call_bindings(node):env.setdefault(arg.arg,set()).update(resolve(value))
+            elif isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute) and node.func.attr=='setdefault' and len(node.args)>1:
+                if any(p.startswith('[dict]') for p in resolve(node.func.value)):
+                    bind(node.func.value,{container_path('[dict]',p) for p in resolve(node.args[1])})
             elif isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute) and node.func.attr in ('append','extend') and isinstance(node.func.value,ast.Name) and node.args:
                 paths=resolve(node.args[0]);container=resolve(node.func.value);prefix='[list]' if any(p.startswith('[list]') for p in container) else '[]'
                 env.setdefault(node.func.value.id,set()).update({prefix+p for p in paths} if node.func.attr=='append' else {prefix+item(p) for p in paths})
-        # Lists alias mutable containers, including helper parameters. Propagate
+        # Named lists/dictionaries alias mutable storage, including helper parameters.
         # observed element types back to every alias without forgetting old types.
         def alias(a,b):
             if isinstance(b,ast.NamedExpr):b=b.target
             if isinstance(a,ast.Name) and isinstance(b,ast.Name):
                 paths=env.get(a.id,set())|env.get(b.id,set())
-                lists={p for p in paths if p.startswith('[list]')}
-                if lists:
-                    env.setdefault(a.id,set()).update(lists);env.setdefault(b.id,set()).update(lists)
+                containers={p for p in paths if p.startswith(('[list]','[dict]'))}
+                if containers:
+                    env.setdefault(a.id,set()).update(containers);env.setdefault(b.id,set()).update(containers)
         for node in ast.walk(tree):
             if isinstance(node,(ast.Assign,ast.NamedExpr)):
                 for target in node.targets if isinstance(node,ast.Assign) else [node.target]:alias(target,node.value)
             elif isinstance(node,ast.Call) and isinstance(node.func,ast.Name) and node.func.id in functions:
                 for arg,value in call_bindings(node):
-                    # A helper may be called with both lists and API values.
-                    # Only actual list arguments share mutable list storage.
-                    if any(p.startswith('[list]') for p in resolve(value)):alias(ast.Name(id=arg.arg),value)
+                    # Helpers can also receive API values; only builtin-container
+                    # arguments participate in these mutable storage aliases.
+                    if any(p.startswith(('[list]','[dict]')) for p in resolve(value)):alias(ast.Name(id=arg.arg),value)
         for name,nodes in return_nodes.items():
             for node in nodes:returns.setdefault(name,set()).update(resolve(node.value))
         if repr((env,returns))==before:break

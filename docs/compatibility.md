@@ -94,6 +94,19 @@ values and defaults form a conservative union without proving whether the key
 exists; unused candidate types can therefore cause false positives. This does
 not add inference for arbitrary dictionary constructors or mutations.
 
+[`dict.setdefault`](https://docs.python.org/3.13/library/stdtypes.html#dict.setdefault)
+also retains stored and explicit positional-default API candidates in its result,
+including saved method aliases and helper returns. A direct `cache.setdefault`
+call on a known dictionary additionally carries the default type into later
+reads from that dictionary, including direct named aliases, direct helper
+parameters/defaults, walrus aliases and nested empty dictionary literals. For example,
+after `cache.setdefault('world', world)`, unsupported operations on
+`cache['world']` are checked. Dictionary copies do not create storage aliases.
+The analysis conservatively combines candidates without proving key presence;
+unused defaults can cause false positives. Mutation through a saved bound method,
+complex aliases, arbitrary constructors and other dictionary mutators remain
+outside this inference guarantee. Runtime uses Python's existing semantics.
+
 `and` and `or` carry a conservative union of their operands' API types through
 assignments, helpers and containers. This includes get-or-create expressions such
 as `bpy.data.worlds.get(name) or bpy.data.worlds.new(name)`. Python's
