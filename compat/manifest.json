@@ -2443,7 +2443,7 @@
       "test": "compat/golden/m2_mathutils.py"
     },
     "mathutils.Quaternion.dot": {
-      "description": "Quaternion dot product",
+      "description": "dot(other, /); exactly four numeric iterable components; nonmutating float with float32 products and left-to-right sums",
       "test": "compat/golden/m2_mathutils.py"
     },
     "mathutils.Quaternion.invert": {

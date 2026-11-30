@@ -32,9 +32,16 @@ class Quaternion(_RotationValues):
         return total
     @property
     def magnitude(self):return f32(math.sqrt(self._square()))
-    def dot(self,other):
-        if not isinstance(other,Quaternion):raise TypeError('Expected Quaternion')
-        return f32(sum(a*b for a,b in zip(self,other)))
+    def dot(self,other,/):
+        values=list(other)
+        if len(values)!=4:raise ValueError('Quaternion.dot requires exactly four components')
+        try:values=[struct.unpack('f',struct.pack('f',x))[0] for x in values]
+        except (TypeError,struct.error):raise TypeError('Quaternion.dot requires numeric components') from None
+        products=[f32(a*b) for a,b in zip(self,values)]
+        # Native observations require rounded products and left-to-right sums.
+        total=products[0]
+        for product in products[1:]:total=f32(total+product)
+        return total
     def normalize(self):
         length=self.magnitude
         if length:

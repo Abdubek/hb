@@ -684,6 +684,18 @@ Quaternion supports components/axis-angle,
 normalization, conjugation, inverse, products and matrix/Euler conversion.
 Vector tracking is available. Not all Blender mathutils methods exist.
 
+[`Quaternion.dot(other, /)`](https://docs.blender.org/api/5.2/mathutils.html#mathutils.Quaternion.dot)
+returns a plain float from exactly four numeric iterable coordinates, including
+Quaternion/Vector, tuple/list, iterator/generator, range, numeric dictionary keys
+and bytes. Coordinates and products round to float32, then products are added
+left to right with float32 rounding at each step. This differs from a single
+rounding of a double-precision sum, especially under cancellation. Neither
+stored operand nor its backing Quaternion view is mutated; iterators are consumed.
+Wrong lengths raise ValueError before parsing coordinates; nonnumeric inputs
+and keyword arguments raise TypeError. The mathutils contract checks 101 captured
+Blender 5.2.3 outcomes exactly, including signed zero, subnormal products and
+exception classes. Regenerate with `compat/quaternion_dot_reference.py`.
+
 `Vector.angle(other, fallback, /)` returns the
 [angle in radians](https://docs.blender.org/api/5.2/mathutils.html#mathutils.Vector.angle)
 between equal-sized 2D, 3D or 4D vectors. `other` may be a Vector, tuple or list;

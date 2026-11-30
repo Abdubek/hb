@@ -16,7 +16,7 @@ HB_SYMBOLS={
 'mathutils.Quaternion.w':'Scalar component','mathutils.Quaternion.x':'X component','mathutils.Quaternion.y':'Y component','mathutils.Quaternion.z':'Z component',
 'mathutils.Quaternion.magnitude':'Quaternion norm','mathutils.Quaternion.normalize':'Normalize in place','mathutils.Quaternion.normalized':'Normalized copy',
 'mathutils.Quaternion.conjugate':'Conjugate in place','mathutils.Quaternion.conjugated':'Conjugated copy','mathutils.Quaternion.invert':'Invert in place','mathutils.Quaternion.inverted':'Inverted copy',
-'mathutils.Quaternion.to_matrix':'3x3 rotation matrix','mathutils.Quaternion.to_euler':'Euler conversion in six orders','mathutils.Quaternion.dot':'Quaternion dot product',
+'mathutils.Quaternion.to_matrix':'3x3 rotation matrix','mathutils.Quaternion.to_euler':'Euler conversion in six orders','mathutils.Quaternion.dot':'dot(other, /); exactly four numeric iterable components; nonmutating float with float32 products and left-to-right sums',
 'mathutils.Vector.to_track_quat':'Track signed local axis toward vector with world Z as up; quaternion signs are rotation-equivalent',
 'bpy.types.Object.rotation_euler.x':'Mutable X Euler angle','bpy.types.Object.rotation_euler.y':'Mutable Y Euler angle','bpy.types.Object.rotation_euler.z':'Mutable Z Euler angle',
 'bpy.types.Object.rotation_euler.to_matrix':'Object rotation matrix','bpy.types.Object.rotation_euler.to_quaternion':'Object rotation quaternion',
@@ -62,3 +62,31 @@ assert abs(Quaternion((0,0,0,0)).to_euler().x-math.pi)<1e-6
 assert tuple(Matrix.Diagonal((0,0,0)).to_quaternion())==(1,0,0,0)
 assert abs(Matrix.Diagonal((-1,1,1)).to_euler().z-math.pi)<1e-6
 assert close(flat(Quaternion((2,1,3,4)).to_euler().to_matrix()),flat(Quaternion((2,1,3,4)).normalized().to_matrix()))
+
+# Native input/error classes and exact float results, including cancellation.
+import json,os
+def dot_operand(kind,values):
+ if kind=='quaternion':return Quaternion(values)
+ if kind=='vector':return Vector(values)
+ if kind=='tuple':return tuple(values)
+ if kind=='iterator':return iter(values)
+ if kind=='generator':return (x for x in values)
+ if kind=='range':return range(*values)
+ if kind=='dict':return {x:None for x in values}
+ if kind=='bytes':return bytes(values)
+ return values
+
+with open(os.path.join(os.path.dirname(__file__),'../fixtures/quaternion-dot-reference.json')) as source:
+ reference=json.load(source)
+for row in reference['cases']:
+ quaternion=Quaternion(row['a']);other=dot_operand(row['kind'],row['other'])
+ before=[float(x).hex() for x in quaternion]
+ other_before=list(other) if isinstance(other,(Quaternion,Vector,list,tuple)) else None
+ try:result=quaternion.dot(other)
+ except (TypeError,ValueError) as error:
+  assert type(error).__name__==row.get('error'),(row,error)
+ else:
+  assert 'error' not in row and type(result) is float,row
+  assert result.hex()==row['result'],(row,result.hex())
+ assert [float(x).hex() for x in quaternion]==before
+ if other_before is not None:assert list(other)==other_before

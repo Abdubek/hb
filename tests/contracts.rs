@@ -764,7 +764,7 @@ fn golden_016() {
 #[doc = "hb:symbol=mathutils.Quaternion.copy"]
 #[doc = "Independent copy"]
 #[doc = "hb:symbol=mathutils.Quaternion.dot"]
-#[doc = "Quaternion dot product"]
+#[doc = "dot(other, /); exactly four numeric iterable components; nonmutating float with float32 products and left-to-right sums"]
 #[doc = "hb:symbol=mathutils.Quaternion.invert"]
 #[doc = "Invert in place"]
 #[doc = "hb:symbol=mathutils.Quaternion.inverted"]
