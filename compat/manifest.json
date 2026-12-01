@@ -2383,7 +2383,7 @@
       "test": "compat/golden/m2_mathutils.py"
     },
     "mathutils.Matrix.invert": {
-      "description": "In-place inverse",
+      "description": "invert(fallback=None, /); inverse in place or independent copy of a same-sized Matrix fallback; validate before mutation",
       "test": "compat/golden/m2_mathutils.py"
     },
     "mathutils.Matrix.inverted": {

@@ -738,7 +738,7 @@ fn golden_016() {
 #[doc = "hb:symbol=mathutils.Matrix.determinant"]
 #[doc = "Matrix determinant"]
 #[doc = "hb:symbol=mathutils.Matrix.invert"]
-#[doc = "In-place inverse"]
+#[doc = "invert(fallback=None, /); inverse in place or independent copy of a same-sized Matrix fallback; validate before mutation"]
 #[doc = "hb:symbol=mathutils.Matrix.inverted"]
 #[doc = "Inverse with optional fallback"]
 #[doc = "hb:symbol=mathutils.Matrix.to_3x3"]

@@ -662,7 +662,23 @@ for the composed-bevel tolerance.
 
 Matrix supports square 2x2/3x3/4x4 values, row mutation, matrix/vector products,
 identity/translation/rotation/scaling/diagonal construction, inverse, transpose,
-determinant, resizing and rotation conversions. `Matrix.normalize()` mutates a
+determinant, resizing and rotation conversions.
+`Matrix.invert(fallback=None, /)` returns None and inverts a square matrix in
+place. If it is singular, an explicitly supplied Matrix of the same dimensions
+is copied into the receiver with independent storage: later writes through either
+matrix, row or translation view do not affect the other matrix. Existing views
+of the receiver continue to follow it. With no fallback or explicit None, a
+singular matrix raises ValueError. A non-Matrix or differently sized fallback
+raises TypeError even for an invertible receiver; errors leave both matrices
+unchanged. More than one positional argument raises ValueError, and keywords
+raise TypeError. The separate `inverted(fallback)` method returns its fallback
+object directly; it does not copy it. Eighty-four captured Blender 5.2.3 outcomes
+check `invert` values, exception classes, row views and subsequent mutations for
+2x2/3x3/4x4 matrices and rectangular rejections. Numeric equality ignores the sign
+of zero; the inverse arithmetic itself is unchanged. Regenerate with
+`compat/matrix_invert_reference.py` inside Blender.
+
+`Matrix.normalize()` mutates a
 3x3/4x4 matrix and returns None; `normalized()` returns an independent copy.
 Both follow [Blender's column normalization](https://docs.blender.org/api/5.2/mathutils.html#mathutils.Matrix.normalize),
 leaving the fourth column unchanged. They use the first three components for

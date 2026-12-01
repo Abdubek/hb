@@ -228,9 +228,16 @@ class Matrix(Strict):
                     factor=rows[i][col];rows[i]=[a-factor*b for a,b in zip(rows[i],rows[col])]
         return Matrix([row[n:] for row in rows])
     def invert(self,*fallback):
-        value=self.inverted(*fallback)
-        if not isinstance(value,Matrix):raise TypeError('Matrix fallback required for in-place inversion')
-        self._rows=value._rows
+        self._square_required()
+        if len(fallback)>1:raise ValueError('Matrix.invert takes at most one fallback')
+        other=fallback[0] if fallback else None
+        if other is not None:
+            if not isinstance(other,Matrix):raise TypeError('Matrix.invert requires a Matrix fallback')
+            if len(other)!=len(self) or len(other[0])!=len(self[0]):raise TypeError('Matrix fallback dimensions must match')
+        value=self.inverted() if other is None else self.inverted(other)
+        # Fallback storage belongs to its caller. Existing row/translation views
+        # keep following self, but must not connect it to another Matrix.
+        self._rows=[row[:] for row in value._rows]
     def _resize(self,size):return Matrix([[self._rows[i][j] if i<len(self) and j<len(self._rows[0]) else int(i==j) for j in range(size)] for i in range(size)])
     def to_3x3(self):return self._resize(3)
     def to_4x4(self):return self._resize(4)

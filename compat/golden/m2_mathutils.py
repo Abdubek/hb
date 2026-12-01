@@ -5,7 +5,7 @@ HB_SYMBOLS={
 'mathutils.Matrix.Identity':'Identity matrix', 'mathutils.Matrix.Translation':'Homogeneous translation matrix',
 'mathutils.Matrix.Rotation':'Axis-angle rotation matrix','mathutils.Matrix.Scale':'Uniform or directional scaling matrix',
 'mathutils.Matrix.Diagonal':'Diagonal matrix','mathutils.Matrix.copy':'Independent copy',
-'mathutils.Matrix.inverted':'Inverse with optional fallback','mathutils.Matrix.invert':'In-place inverse',
+'mathutils.Matrix.inverted':'Inverse with optional fallback','mathutils.Matrix.invert':'invert(fallback=None, /); inverse in place or independent copy of a same-sized Matrix fallback; validate before mutation',
 'mathutils.Matrix.transposed':'Transposed copy','mathutils.Matrix.transpose':'In-place transpose',
 'mathutils.Matrix.determinant':'Matrix determinant','mathutils.Matrix.to_3x3':'Resize to 3x3','mathutils.Matrix.to_4x4':'Resize to 4x4',
 'mathutils.Matrix.to_quaternion':'Rotation quaternion from a matrix','mathutils.Matrix.to_euler':'Euler rotation from a matrix',
@@ -90,3 +90,35 @@ for row in reference['cases']:
   assert result.hex()==row['result'],(row,result.hex())
  assert [float(x).hex() for x in quaternion]==before
  if other_before is not None:assert list(other)==other_before
+
+
+# Native Matrix.invert fallback identity, validation and independent storage.
+def invert_fallback(kind,matrix):
+ if kind=='match':return Matrix.Diagonal(tuple(2**i for i in range(len(matrix))))
+ if kind=='self':return matrix
+ if kind.startswith('identity'):return Matrix.Identity(int(kind[-1]))
+ if kind=='rectangle':return Matrix(((1,0,0),(0,1,0)))
+ if kind=='tuple':return ((1,0),(0,1))
+ if kind=='false':return False
+ return None
+
+with open(os.path.join(os.path.dirname(__file__),'../fixtures/matrix-invert-reference.json')) as source:
+ reference=json.load(source)
+for spec in reference['cases']:
+ matrix=Matrix(spec['rows']);view=matrix[0];kind=spec['kind'];other=invert_fallback(kind,matrix)
+ try:
+  if kind=='keyword':result=matrix.invert(fallback=other)
+  elif kind=='extra':result=matrix.invert(other,other)
+  elif kind=='omitted':result=matrix.invert()
+  else:result=matrix.invert(other)
+  observed={'returned_none':result is None}
+ except (TypeError,ValueError) as error:observed={'error':type(error).__name__}
+ observed['matrix']=[list(row) for row in matrix];observed['row_view']=list(view)
+ observed['fallback']=[list(row) for row in other] if isinstance(other,Matrix) else None
+ if 'error' not in observed:
+  matrix[0][0]+=7
+  if isinstance(other,Matrix):other[-1][-1]+=9
+  observed['mutated_matrix']=[list(row) for row in matrix];observed['mutated_row_view']=list(view)
+  observed['mutated_fallback']=[list(row) for row in other] if isinstance(other,Matrix) else None
+ expected={key:value for key,value in spec.items() if key not in ('rows','kind')}
+ assert observed==expected,(spec,observed)
