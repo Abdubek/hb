@@ -283,6 +283,8 @@ def _check_tree(tree,filename,functions):
         if isinstance(node,ast.Call):
             if isinstance(node.func,ast.Name):
                 if node.func.id in functions:return returns.get(node.func.id,set())
+                if node.func.id=='enumerate' and node.args and not resolve(node.func):
+                    return {'[iter]@tuple:2:0:#number'}|{'[iter]@tuple:2:1:'+item(p) for p in resolve(node.args[0])}
                 if node.func.id in ('list','sorted'):return {'[list]'+item(p) for p in resolve(node.args[0])} if node.args else {'[list]#python'}
                 if node.func.id=='next' and node.args:return {item(p) for p in resolve(node.args[0])}|(resolve(node.args[1]) if len(node.args)>1 else set())
                 if node.func.id in ('tuple','set','iter','reversed') and node.args:return resolve(node.args[0])

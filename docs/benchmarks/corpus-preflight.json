@@ -1,8 +1,8 @@
 {
   "kind": "Static checker acceptance only; no runtime, geometry, render or Blender error-parity claim",
-  "measured_at_utc": "2026-11-21T05:14:10Z",
+  "measured_at_utc": "2026-12-02T05:19:44Z",
   "hb_version": "0.18.0",
-  "binary_sha256": "ce06173de968d073fac8046da5ca15ac08ee8b423b0e10664f390776ac2dd31c",
+  "binary_sha256": "99f348c02a529409c92b70a7531031a01088b2bcbd730e63ee2674d267e3b9d0",
   "corpus_index_sha256": "26164577251d57e643a48dc1c8e52c8b15c13ea23388492f49cb417b73299d7a",
   "scripts": 400,
   "preflight_accepted": 11,
@@ -2081,7 +2081,7 @@
       "file": "stackexchange-221496-block-1.py",
       "origin": "blender-stackexchange",
       "accepted": false,
-      "errors": 5
+      "errors": 6
     },
     {
       "file": "stackexchange-221511-block-1.py",

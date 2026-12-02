@@ -133,6 +133,19 @@ the same binding retain their provenance and undergo API validation. The checker
 remains a conservative API preflight; it does not prove Python name lifetimes or
 general program correctness.
 
+Direct builtin [`enumerate(iterable, start=0)`](https://docs.python.org/3.13/library/functions.html#enumerate)
+calls retain the known source element's API candidates in position 1 of each
+`(index, value)` pair; the index is numeric. This applies through loops, nested
+tuple unpacking, comprehensions, saved iterators, `next`, list conversion and
+direct helper arguments/returns/defaults. For example, unsupported members of
+`obj` in `for index, obj in enumerate(bpy.context.selected_objects): ...` are
+rejected before MCP execution. Known user functions and API aliases named
+`enumerate` keep their own inferred result types. The analysis combines all
+candidate types without proving iteration counts, index values or consumption.
+Helper candidates are combined across calls, so mixing different API kinds in
+one helper can cause false positives. Unknown source element types, arbitrary higher-order calls and aliases of the
+builtin remain outside this guarantee. Runtime uses CPython's builtin unchanged.
+
 List, set and dict comprehensions and generator expressions keep their iteration
 bindings separate from enclosing functions and other comprehensions. The leftmost
 iterable uses the enclosing scope, following
