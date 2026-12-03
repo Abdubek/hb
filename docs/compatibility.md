@@ -534,6 +534,14 @@ files and the scene revision are not a single atomic transaction.
   Packed, strided, normalized, sparse-only zero bases and sparse overlays retain
   their decoding behavior. The existing 20-million-element accessor limit remains;
   valid large assets still require memory for their decoded data.
+  Ancestor world transforms are evaluated iteratively, preserving root-to-leaf
+  matrix multiplication order. Deep valid hierarchies do not consume one Rust
+  call frame per parent during import. Regression tests import forward- and
+  reverse-indexed 600-node chains with a 128 KiB process stack, compare full
+  revisions and GLBs with ordinary-stack results, and exercise MCP/JSON-RPC
+  recovery after cyclic input. Repeated nodes, cycles and multiple parents still
+  fail explicitly; this does not establish Blender geometry or render parity.
+
 - Base color, metallic/roughness and normal textures; emissive factors and
   KHR_materials_emissive_strength. KHR_lights_punctual and mesh quantization.
 - Repeat wrapping and bilinear preview sampling. Clamp/mirror wrapping, textures referencing nonzero UV

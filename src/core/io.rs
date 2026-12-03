@@ -839,33 +839,43 @@ fn import_gltf(scene: &mut Scene, path: &Path, operator: bool) -> Result<Vec<Str
         parent: &BTreeMap<usize, usize>,
         seen: &mut BTreeSet<usize>,
     ) -> Result<M4, String> {
-        if !seen.insert(i) {
-            return Err("Cyclic node hierarchy".into());
-        }
-        let n = &nodes[i];
-        let m = if let Some(v) = n["matrix"].as_array() {
-            from_flat(&v.iter().map(num).collect::<Vec<_>>())?
-        } else {
-            let t = vec3(&n["translation"]);
-            let s = n.get("scale").map(vec3).unwrap_or([1.; 3]);
-            let q = n.get("rotation").map(vec4).unwrap_or([0., 0., 0., 1.]);
-            let mut m = quat(q);
-            for j in 0..3 {
-                for row in m.iter_mut().take(3) {
-                    row[j] *= s[j];
+        let mut chain = Vec::new();
+        let mut cursor = Some(i);
+        while let Some(i) = cursor {
+            if !seen.insert(i) {
+                return Err("Cyclic node hierarchy".into());
+            }
+            let n = &nodes[i];
+            let m = if let Some(v) = n["matrix"].as_array() {
+                from_flat(&v.iter().map(num).collect::<Vec<_>>())?
+            } else {
+                let t = vec3(&n["translation"]);
+                let s = n.get("scale").map(vec3).unwrap_or([1.; 3]);
+                let q = n.get("rotation").map(vec4).unwrap_or([0., 0., 0., 1.]);
+                let mut m = quat(q);
+                for j in 0..3 {
+                    for row in m.iter_mut().take(3) {
+                        row[j] *= s[j];
+                    }
                 }
-            }
-            for j in 0..3 {
-                m[j][3] = t[j];
-            }
-            m
-        };
-        Ok(if let Some(p) = parent.get(&i) {
-            matmul(world(*p, nodes, parent, seen)?, m)
-        } else {
-            m
-        })
+                for j in 0..3 {
+                    m[j][3] = t[j];
+                }
+                m
+            };
+            chain.push(m);
+            cursor = parent.get(&i).copied();
+        }
+        // Keep the original root-to-leaf grouping and the root matrix itself;
+        // an extra identity multiplication could change floating-point results.
+        let mut matrices = chain.into_iter().rev();
+        let mut result = matrices.next().ok_or("Missing node transform")?;
+        for local in matrices {
+            result = matmul(result, local);
+        }
+        Ok(result)
     }
+
     let si = doc["scene"].as_u64().unwrap_or(0) as usize;
     let roots = doc["scenes"]
         .get(si)
